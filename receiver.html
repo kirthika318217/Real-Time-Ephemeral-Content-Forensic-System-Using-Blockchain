@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Receiver Chat</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background-color: #ece5dd;
+}
+
+/* HEADER (LIKE WHATSAPP) */
+.header {
+    background: #075e54;
+    color: white;
+    padding: 12px;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+}
+
+/* CHAT AREA */
+.chat-container {
+    padding: 10px;
+    height: calc(100vh - 60px);
+    overflow-y: auto;
+}
+
+/* RECEIVED MESSAGE (LEFT SIDE) */
+.message {
+    background: white;
+    padding: 10px;
+    margin: 8px;
+    border-radius: 10px;
+    max-width: 70%;
+    float: left;
+    clear: both;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+/* SENDER NAME */
+.sender {
+    font-weight: bold;
+    color: #075e54;
+    margin-bottom: 3px;
+}
+
+/* TIME */
+.time {
+    font-size: 11px;
+    color: gray;
+    text-align: right;
+    margin-top: 5px;
+}
+
+/* MEDIA */
+img, video {
+    max-width: 220px;
+    border-radius: 8px;
+    margin-top: 5px;
+}
+
+audio {
+    margin-top: 5px;
+}
+
+/* EMPTY TEXT */
+.empty {
+    text-align: center;
+    color: gray;
+    margin-top: 50px;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="header" id="headerName">💬 Receiver</div>
+
+<div class="chat-container" id="chatBox"></div>
+
+<script>
+
+// 🔥 GET RECEIVER NAME FROM URL
+const params = new URLSearchParams(window.location.search);
+const receiver = params.get("receiver");
+
+// SHOW NAME IN HEADER
+document.getElementById("headerName").innerText = "💬 " + receiver;
+
+// AUTO REFRESH (LIKE REAL CHAT)
+setInterval(loadMessages, 2000);
+loadMessages();
+
+async function loadMessages(){
+
+    const res = await fetch("/load-receiver", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({receiver})
+    });
+
+    const data = await res.json();
+    const chat = document.getElementById("chatBox");
+
+    if(!data || data.length === 0){
+        chat.innerHTML = `<div class="empty">No messages yet</div>`;
+        return;
+    }
+
+    let html = "";
+
+    data.forEach(msg => {
+
+        let block = `<div class="message">
+            <div class="sender">${msg.sender}</div>
+            ${msg.content}
+        `;
+
+        // FILE HANDLING
+        if(msg.image){
+
+            const fileUrl = msg.image.startsWith("http")
+                ? msg.image
+                : "http://localhost:5000/" + msg.image;
+
+            const ext = fileUrl.split('.').pop().toLowerCase();
+
+            // IMAGE
+            if(["jpg","jpeg","png","gif"].includes(ext)){
+                block += `<br><img src="${fileUrl}">`;
+            }
+
+            // PDF
+            else if(ext === "pdf"){
+                block += `<br><a href="${fileUrl}" target="_blank">📄 View PDF</a>`;
+            }
+
+            // VIDEO
+            else if(["mp4","webm"].includes(ext)){
+                block += `<br><video controls>
+                            <source src="${fileUrl}">
+                          </video>`;
+            }
+
+            // AUDIO
+            else if(["mp3","wav"].includes(ext)){
+                block += `<br><audio controls>
+                            <source src="${fileUrl}">
+                          </audio>`;
+            }
+
+            // OTHER
+            else{
+                block += `<br><a href="${fileUrl}" target="_blank">📁 Download</a>`;
+            }
+        }
+
+        block += `<div class="time">
+                    ${new Date(msg.timestamp).toLocaleTimeString()}
+                  </div>
+                </div>`;
+
+        html += block;
+    });
+
+    chat.innerHTML = html;
+
+    // AUTO SCROLL DOWN
+    chat.scrollTop = chat.scrollHeight;
+}
+
+</script>
+
+</body>
+</html>

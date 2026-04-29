@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Send Message</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background-color: #ece5dd;
+}
+
+.header {
+    background: #075e54;
+    color: white;
+    padding: 15px;
+    text-align: center;
+    font-size: 20px;
+}
+
+.chat-container {
+    max-width: 600px;
+    margin: 20px auto;
+    background: #ffffff;
+    padding: 15px;
+    border-radius: 10px;
+}
+
+input {
+    width: 95%;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+}
+
+button {
+    padding: 10px;
+    background: #25d366;
+    border: none;
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #1ebe5d;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="header">📤 Send Message</div>
+
+<div class="chat-container">
+
+<input type="text" id="sender" placeholder="Sender" oninput="validateName(this)">
+<input type="text" id="receiver" placeholder="Receiver" oninput="validateName(this)">
+<input type="text" id="content" placeholder="Type message...">
+<input type="file" id="file">
+
+<button onclick="sendMessage()">Send</button>
+
+<p id="status"></p>
+
+</div>
+
+<script>
+
+// Only alphabets
+function validateName(input){
+    input.value = input.value.replace(/[^a-zA-Z ]/g, "");
+}
+
+async function sendMessage(){
+
+    const sender = document.getElementById("sender").value;
+    const receiver = document.getElementById("receiver").value;
+
+    const formData = new FormData();
+    formData.append("sender", sender);
+    formData.append("receiver", receiver);
+    formData.append("content", document.getElementById("content").value);
+
+    const file = document.getElementById("file").files[0];
+    if(file){
+        formData.append("image", file);
+    }
+
+    await fetch("/send",{
+        method:"POST",
+        body:formData
+    });
+
+    document.getElementById("status").innerHTML =
+        "✅ Message Sent Successfully";
+
+    // 🔥 Redirect after 2 sec
+    setTimeout(()=>{
+        window.location.href = "view.html?sender="+sender+"&receiver="+receiver;
+    },2000);
+}
+
+</script>
+
+</body>
+</html>

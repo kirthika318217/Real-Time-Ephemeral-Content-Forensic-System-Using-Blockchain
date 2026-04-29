@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Forensic Dashboard</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #f4f7fb;
+    color: #1e293b;
+}
+
+.header {
+    background: #0f172a;
+    color: #ffffff;
+    padding: 18px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+#loginBox {
+    width: 320px;
+    margin: 120px auto;
+    background: #ffffff;
+    padding: 25px;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+}
+
+input {
+    width: 90%;
+    padding: 10px;
+    margin: 10px 0;
+    border-radius: 5px;
+    border: 1px solid #cbd5e1;
+}
+
+button {
+    background: #2563eb;
+    border: none;
+    padding: 10px 15px;
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
+    margin: 5px;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+#dashboard {
+    padding: 25px;
+}
+
+.card {
+    background: #ffffff;
+    padding: 15px;
+    margin: 15px 0;
+    border-radius: 10px;
+    border-left: 5px solid #2563eb;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+}
+
+.tampered {
+    border-left: 5px solid red !important;
+    background: #ffe5e5;
+}
+
+#verifyResult {
+    margin-top: 10px;
+    font-weight: bold;
+}
+
+#alertCenter {
+    position: fixed;
+    top: 40%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #ffffff;
+    border: 3px solid red;
+    padding: 25px;
+    text-align: center;
+    font-size: 20px;
+    display: none;
+    z-index: 9999;
+}
+
+#alertBox {
+    font-weight: bold;
+    margin-top: 10px;
+}
+
+img, video {
+    border-radius: 8px;
+    margin-top: 10px;
+    max-width: 100%;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="header"> Digital Forensic Dashboard</div>
+
+<div id="loginBox">
+    <h3>Investigator Login</h3>
+    <input type="text" id="username" placeholder="Username"><br>
+    <input type="password" id="password" placeholder="Password"><br>
+    <button onclick="login()">Login</button>
+    <p id="loginMsg" style="color:red;"></p>
+</div>
+
+<div id="dashboard" style="display:none;">
+
+<h2>Evidence Records</h2>
+<button onclick="loadData()">Load Messages</button>
+<button onclick="generateReport()">📄 Generate Report</button>
+
+<div id="data"></div>
+
+<hr>
+
+<h2> System Alert Status</h2>
+<div id="alertBox"></div>
+
+<hr>
+
+<h2> Blockchain Verification</h2>
+<button onclick="verifyChain()">Verify Now</button>
+<div id="verifyResult"></div>
+
+</div>
+
+<div id="alertCenter"></div>
+
+<audio id="alertSound" src="/alert.mp3"></audio>
+
+<script>
+
+let lastAlertId = "";
+let tamperedBlockId = null;
+
+function login(){
+    const user = document.getElementById("username").value;
+    const pass = document.getElementById("password").value;
+
+    if(user === "investigator" && pass === "kirthineo@217"){
+        document.getElementById("loginBox").style.display = "none";
+        document.getElementById("dashboard").style.display = "block";
+        checkAlerts();
+    } else {
+        document.getElementById("loginMsg").innerText = "Invalid Credentials";
+    }
+}
+
+async function loadData(){
+    try{
+        const res = await fetch("/forensic", {
+            headers: {
+                "Authorization": "Basic " + btoa("investigator:kirthineo@217")
+            }
+        });
+
+        const data = await res.json();
+        let html = "";
+
+        data.forEach((msg, index) => {
+
+            const blockId = msg._id; 
+            const isTampered = tamperedBlockId == blockId;
+
+            html += `<div class="card ${isTampered ? 'tampered' : ''}">`;
+
+            html += `
+                <b>Block ID:</b> ${blockId}<br>
+                <b>Sender:</b> ${msg.sender}<br>
+                <b>Receiver:</b> ${msg.receiver}<br>
+                <b>Message:</b> ${msg.content}<br>
+                <b>Timestamp:</b> ${new Date(msg.timestamp).toLocaleString()}<br>
+                <b>Previous Hash:</b> ${msg.previousHash}<br>
+                <b>Current Hash:</b> ${msg.currentHash}<br>
+            `;
+
+            if(isTampered){
+                html += `<p style="color:red;font-weight:bold;">
+                ⚠ THIS BLOCK IS TAMPERED
+                </p>`;
+            }
+
+            if(msg.imagePath){
+                const fileUrl = "http://localhost:5000/" + msg.imagePath;
+                const ext = msg.imagePath.split('.').pop().toLowerCase();
+
+                if(["jpg","jpeg","png","gif"].includes(ext)){
+                    html += `<img src="${fileUrl}" width="200">`;
+                }
+                else if(ext === "pdf"){
+                    html += `<br><a href="${fileUrl}" target="_blank">📄 View PDF</a>`;
+                }
+                else if(["mp4","webm","ogg"].includes(ext)){
+                    html += `<video width="250" controls><source src="${fileUrl}"></video>`;
+                }
+                else if(["mp3","wav","ogg"].includes(ext)){
+                    html += `<audio controls><source src="${fileUrl}"></audio>`;
+                }
+                else{
+                    html += `<br><a href="${fileUrl}" target="_blank">Download File</a>`;
+                }
+            }
+
+            html += `</div>`;
+        });
+
+        document.getElementById("data").innerHTML = html;
+
+    }catch(err){
+        alert("Error loading data");
+    }
+}
+
+async function generateReport(){
+    try{
+        const res = await fetch("/generate-report", {
+            headers: {
+                "Authorization": "Basic " + btoa("investigator:kirthineo@217")
+            }
+        });
+
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "forensic-report.pdf";
+        document.body.appendChild(a);
+        a.click();
+
+        window.URL.revokeObjectURL(url);
+
+    }catch(err){
+        alert("Report generation failed");
+    }
+}
+
+async function verifyChain() {
+    try {
+        const res = await fetch("/verify-chain", {
+            headers: {
+                "Authorization": "Basic " + btoa("investigator:kirthineo@217")
+            }
+        });
+
+        const data = await res.json();
+        const result = document.getElementById("verifyResult");
+
+        if (data.alert) {
+            tamperedBlockId = data.blockId;
+
+            result.innerHTML = `
+                <span style="color:red;">
+                    ⚠ Blockchain Tampered!<br><br>
+                    <b>Issue:</b> ${data.issue}<br>
+                    <b>Block ID:</b> ${data.blockId}<br><br>
+                    <b>Stored Hash:</b><br>
+                    ${data.storedHash || data.storedPreviousHash}<br><br>
+                    <b>Recalculated Hash:</b><br>
+                    ${data.recalculatedHash || data.expectedPreviousHash}
+                </span>
+            `;
+
+            document.getElementById("alertSound").play().catch(() => {});
+            loadData(); 
+
+        } else {
+            tamperedBlockId = null;
+
+            result.innerHTML = `
+                <span style="color:green;">
+                     Blockchain Safe<br>
+                    No tampering detected.
+                </span>
+            `;
+
+            loadData();
+        }
+
+    } catch (error) {
+        document.getElementById("verifyResult").innerHTML = `
+            <span style="color:red;">
+                 Verification Failed
+            </span>
+        `;
+    }
+}
+
+async function checkAlerts(){
+    try{
+        const res = await fetch("/verify-chain", {
+            headers: {
+                "Authorization": "Basic " + btoa("investigator:kirthineo@217")
+            }
+        });
+
+        const data = await res.json();
+
+        const popup = document.getElementById("alertCenter");
+        const status = document.getElementById("alertBox");
+        const sound = document.getElementById("alertSound");
+
+        if(data.alert && data.blockId !== lastAlertId){
+
+            lastAlertId = data.blockId;
+            tamperedBlockId = data.blockId; // 
+
+            popup.style.display = "block";
+            popup.innerHTML = `
+                 ALERT DETECTED <br><br>
+                Issue: ${data.issue}<br>
+                Block ID: ${data.blockId}<br><br>
+                <button onclick="closeAlert()">OK</button>
+            `;
+
+            status.innerHTML = `
+                <span style="color:red;">
+                ⚠ Tampering Detected <br>
+                Block ID: ${data.blockId}
+                </span>
+            `;
+
+            sound.play().catch(()=>{});
+
+        } else if(!data.alert){
+
+            status.innerHTML = `
+                <span style="color:green;">
+                 Blockchain Safe
+                </span>
+            `;
+        }
+
+    }catch(err){
+        console.log(err);
+    }
+}
+
+function closeAlert(){
+    document.getElementById("alertCenter").style.display = "none";
+}
+
+setInterval(checkAlerts, 5000);
+
+</script>
+
+</body>
+</html>
