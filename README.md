@@ -1,0 +1,1 @@
+The project develops a secure forensic communication system using blockchain to ensure data integrity and prevent tampering of messages and multimedia data. It includes a forensic dashboard for monitoring, verification, alerts, and report generation to support digital investigations.
